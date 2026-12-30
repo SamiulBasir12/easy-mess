@@ -1,0 +1,6 @@
+{
+  "name": "Easy Mess",
+  "description": "Real-time shared mess management dashboard with meal tracking, grocery expenses, deposits, automatic meal rate calculation, monthly reports, and English/Bangla support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
