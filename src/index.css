@@ -5,7 +5,7 @@
   --font-display: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
   --font-sans: "Manrope", "Hind Siliguri", system-ui, sans-serif;
   --font-bn: "Hind Siliguri", "Manrope", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "Manrope", "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
 
   --color-charcoal: #0B0C10;
   --color-coral: #FF5A5F;
@@ -128,7 +128,8 @@ body {
   font-family: var(--font-bn);
 }
 
-.tabular-nums {
+.tabular-nums,
+.font-mono {
   font-variant-numeric: tabular-nums;
 }
 

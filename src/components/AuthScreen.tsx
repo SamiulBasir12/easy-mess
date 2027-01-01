@@ -180,9 +180,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#E11D48] flex items-center justify-center font-bold text-white text-sm tracking-tight">
-              EM
-            </div>
+            <img
+              src="/easy-mess-icon.png"
+              alt="Easy Mess"
+              className="w-9 h-9 rounded-xl object-cover shadow-lg shadow-[#0F766E]/30 shrink-0"
+            />
             <span className="text-xl font-bold tracking-tight text-white whitespace-nowrap">{t.brandName}</span>
           </div>
           <span className="text-xs text-zinc-300 tracking-wide">{t.tagline}</span>
@@ -230,9 +232,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <div className="lg:col-span-6 xl:col-span-5 flex flex-col min-h-screen">
         <div className="flex items-center justify-between px-6 sm:px-10 py-5 border-b border-white/[0.06] lg:border-b-0">
           <div className="flex items-center gap-2.5 lg:hidden">
-            <div className="w-8 h-8 rounded-lg bg-[#E11D48] flex items-center justify-center font-bold text-white text-xs">
-              EM
-            </div>
+            <img
+              src="/easy-mess-icon.png"
+              alt="Easy Mess"
+              className="w-8 h-8 rounded-lg object-cover shadow-md shadow-[#0F766E]/30 shrink-0"
+            />
             <span className="text-lg font-bold tracking-tight text-white whitespace-nowrap">{t.brandName}</span>
           </div>
           <div className="hidden lg:block" />

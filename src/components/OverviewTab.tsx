@@ -1,19 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
   ArrowDownLeft,
   ArrowUpRight,
   Calculator,
@@ -21,7 +7,6 @@ import {
   Clock3,
   Copy,
   MessageCircle,
-  Plus,
   Receipt,
   Search,
   ShoppingBasket,
@@ -33,8 +18,6 @@ import {
 import {
   formatMoney,
   formatNumber,
-  getDailyFinancialSeries,
-  getExpenseCategorySeries,
   getTodayISO,
 } from '../lib/calculations';
 import { CATEGORY_LABELS, formatMonthLabel, getTranslations } from '../lib/i18n';
@@ -70,11 +53,7 @@ interface OverviewTabProps {
   inviteCopied: boolean;
 }
 
-type ChartMetric = 'expenses' | 'deposits' | 'meals';
-type ChartStyle = 'area' | 'bar';
 type BalanceFilter = 'all' | 'receivable' | 'payable' | 'settled';
-
-const DONUT_COLORS = ['#FF5A5F', '#3B82F6', '#10B981', '#F59E0B', '#A855F7', '#06B6D4', '#64748B'];
 
 function getGreeting(lang: Language): string {
   const hour = new Date().getHours();
@@ -121,8 +100,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const t = getTranslations(lang);
   const isBn = lang === 'bn';
 
-  const [chartMetric, setChartMetric] = useState<ChartMetric>('expenses');
-  const [chartStyle, setChartStyle] = useState<ChartStyle>('area');
   const [memberSearch, setMemberSearch] = useState('');
   const [balanceFilter, setBalanceFilter] = useState<BalanceFilter>('all');
 
@@ -130,16 +107,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const todayMealsCount = useMemo(
     () => meals.filter((m) => m.date === todayISO).reduce((s, m) => s + Number(m.totalMeals || 0), 0),
     [meals, todayISO],
-  );
-
-  const financialSeries = useMemo(
-    () => getDailyFinancialSeries(meals, expenses, deposits),
-    [meals, expenses, deposits],
-  );
-
-  const categorySeries = useMemo(
-    () => getExpenseCategorySeries(expenses, lang),
-    [expenses, lang],
   );
 
   const pendingDepositsCount = useMemo(
@@ -192,15 +159,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         .slice(0, 6),
     [expenses, deposits, lang, mess.currency, t.confirmed, t.pending],
   );
-
-  const chartColor =
-    chartMetric === 'expenses' ? '#FF5A5F' : chartMetric === 'deposits' ? '#10B981' : '#3B82F6';
-  const chartLabel =
-    chartMetric === 'expenses'
-      ? isBn ? 'বাজার খরচ' : 'Expenses'
-      : chartMetric === 'deposits'
-        ? isBn ? 'জমা' : 'Deposits'
-        : isBn ? 'মিল সংখ্যা' : 'Meals';
 
   const myBalance = mySummary?.balance ?? 0;
 
@@ -452,256 +410,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </section>
 
-      {/* 3. Interactive Monthly Charts Row */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Daily Activity Multi-Metric Chart */}
-        <div className="xl:col-span-7 glass-card rounded-3xl p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-            <div>
-              <h2 className="text-base font-semibold text-white tracking-tight">
-                {isBn ? 'মাসিক লেনদেন ও মিল বিশ্লেষণ' : 'Monthly Flow Analytics'}
-              </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                {formatMonthLabel(selectedMonth, lang)} · {chartLabel}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 bg-black/30 border border-white/[0.06] rounded-xl">
-                {([
-                  { key: 'expenses', label: isBn ? 'খরচ' : 'Expenses', active: 'bg-[#FF5A5F] text-white' },
-                  { key: 'deposits', label: isBn ? 'জমা' : 'Deposits', active: 'bg-[#10B981] text-zinc-950' },
-                  { key: 'meals', label: isBn ? 'মিল' : 'Meals', active: 'bg-[#3B82F6] text-white' },
-                ] as const).map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setChartMetric(item.key)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-                      chartMetric === item.key ? item.active : 'text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1 p-1 bg-black/30 border border-white/[0.06] rounded-xl">
-                {(['area', 'bar'] as const).map((style) => (
-                  <button
-                    key={style}
-                    type="button"
-                    onClick={() => setChartStyle(style)}
-                    className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all capitalize cursor-pointer ${
-                      chartStyle === style ? 'bg-white/12 text-white' : 'text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    {style === 'area' ? (isBn ? 'এরিয়া' : 'Area') : (isBn ? 'বার' : 'Bar')}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {financialSeries.length === 0 ? (
-            <div className="h-64 flex flex-col items-center justify-center text-center px-4">
-              <p className="text-sm text-zinc-300 mb-1">{t.noDataYet}</p>
-              <p className="text-xs text-zinc-500 mb-4 max-w-xs">{t.noDataMonthHint}</p>
-              <button
-                type="button"
-                onClick={() => onNavigate('expenses')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-[#FF5A5F] text-xs font-medium text-white transition-colors cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {t.addExpense}
-              </button>
-            </div>
-          ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                {chartStyle === 'area' ? (
-                  <AreaChart data={financialSeries} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="easyMessSeriesFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={chartColor} stopOpacity={0.34} />
-                        <stop offset="95%" stopColor={chartColor} stopOpacity={0.01} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      stroke="#71717A"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
-                    />
-                    <YAxis
-                      stroke="#71717A"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={false}
-                      allowDecimals={chartMetric !== 'meals' ? true : false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'rgba(18, 20, 27, 0.96)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                        color: '#F4F4F7',
-                        backdropFilter: 'blur(12px)',
-                      }}
-                      formatter={(value) => {
-                        const num = Number(value ?? 0);
-                        return chartMetric === 'meals'
-                          ? [formatNumber(num), chartLabel]
-                          : [formatMoney(num, mess.currency), chartLabel];
-                      }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey={chartMetric}
-                      stroke={chartColor}
-                      strokeWidth={2.5}
-                      fill="url(#easyMessSeriesFill)"
-                      activeDot={{ r: 5, fill: chartColor, stroke: '#0B0C10', strokeWidth: 2 }}
-                    />
-                  </AreaChart>
-                ) : (
-                  <BarChart data={financialSeries} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      stroke="#71717A"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
-                    />
-                    <YAxis
-                      stroke="#71717A"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <Tooltip
-                      cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                      contentStyle={{
-                        backgroundColor: 'rgba(18, 20, 27, 0.96)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                        color: '#F4F4F7',
-                      }}
-                      formatter={(value) => {
-                        const num = Number(value ?? 0);
-                        return chartMetric === 'meals'
-                          ? [formatNumber(num), chartLabel]
-                          : [formatMoney(num, mess.currency), chartLabel];
-                      }}
-                    />
-                    <Bar
-                      dataKey={chartMetric}
-                      fill={chartColor}
-                      radius={[6, 6, 0, 0]}
-                      maxBarSize={30}
-                    />
-                  </BarChart>
-                )}
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        {/* Interactive Category Donut Breakdown */}
-        <div className="xl:col-span-5 glass-card rounded-3xl p-5 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-semibold text-white tracking-tight">{t.expenseBreakdownTitle}</h2>
-              <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
-                {formatMoney(summary.totalExpenses, mess.currency)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('expenses')}
-              className="text-xs font-medium text-[#60A5FA] hover:text-blue-300 transition-colors cursor-pointer"
-            >
-              {isBn ? 'সব দেখুন' : 'View all'}
-            </button>
-          </div>
-
-          {categorySeries.length === 0 ? (
-            <div className="flex-1 min-h-[220px] flex flex-col items-center justify-center text-center px-4">
-              <p className="text-sm text-zinc-400 mb-3">{t.noExpensesYet}</p>
-              <button
-                type="button"
-                onClick={() => onNavigate('expenses')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-[#FF5A5F] text-xs font-medium text-white transition-colors cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {t.addExpense}
-              </button>
-            </div>
-          ) : (
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
-              <div className="sm:col-span-6 h-52 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={categorySeries}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={52}
-                      outerRadius={78}
-                      paddingAngle={3}
-                      stroke="rgba(11,12,16,0.9)"
-                      strokeWidth={2}
-                    >
-                      {categorySeries.map((entry, idx) => (
-                        <Cell key={entry.category} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'rgba(18, 20, 27, 0.96)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                        color: '#F4F4F7',
-                      }}
-                      formatter={(value) => formatMoney(Number(value ?? 0), mess.currency)}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="sm:col-span-6 space-y-2.5">
-                {categorySeries.slice(0, 6).map((item, idx) => {
-                  const pct = summary.totalExpenses > 0 ? (item.value / summary.totalExpenses) * 100 : 0;
-                  return (
-                    <div key={item.category} className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-2.5 h-2.5 rounded-sm shrink-0"
-                          style={{ backgroundColor: DONUT_COLORS[idx % DONUT_COLORS.length] }}
-                        />
-                        <span className="text-zinc-300 truncate">{item.name}</span>
-                      </div>
-                      <span className="font-mono tabular-nums text-zinc-200 shrink-0">
-                        {pct.toFixed(0)}%
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 4. Premium Member Balance Cards with Search & Filter */}
+      {/* 3. Premium Member Balance Cards with Search & Filter */}
       <section className="space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>

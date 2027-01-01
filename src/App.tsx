@@ -26,6 +26,7 @@ import {
   UtensilsCrossed,
   Wallet,
 } from 'lucide-react';
+import { ActivityLogTab } from './components/ActivityLogTab';
 import { AllMonthsReportTab } from './components/AllMonthsReportTab';
 import { AuthScreen } from './components/AuthScreen';
 import { BazarPlanTab } from './components/BazarPlanTab';
@@ -40,6 +41,7 @@ import { MealsTab } from './components/MealsTab';
 import { MemberAvatar } from './components/MemberAvatar';
 import { MemberProfileModal } from './components/MemberProfileModal';
 import { MembersTab } from './components/MembersTab';
+import { MessCalculatorTab } from './components/MessCalculatorTab';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { NoticeBoardTab } from './components/NoticeBoardTab';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -48,6 +50,7 @@ import { OverviewTab } from './components/OverviewTab';
 import { ProfileTab } from './components/ProfileTab';
 import { ReportsTab } from './components/ReportsTab';
 import { SettingsTab } from './components/SettingsTab';
+import { SplashScreen } from './components/SplashScreen';
 import { StartNewMonthTab } from './components/StartNewMonthTab';
 import { UtilityBillsTab } from './components/UtilityBillsTab';
 import { WeeklyMenuTab } from './components/WeeklyMenuTab';
@@ -57,6 +60,7 @@ import { formatMonthLabel, getTranslations } from './lib/i18n';
 import {
   ensureUserProfile,
   getInviteShareUrl,
+  setActivityActorName,
   syncMembershipIndex,
   updateUserProfile,
 } from './lib/messService';
@@ -161,8 +165,14 @@ function EasyMessApp() {
   const [inviteCopied, setInviteCopied] = useState(false);
   const [viewingMemberUid, setViewingMemberUid] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: 'success' | 'error' } | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
 
   const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const t = getTranslations(lang);
   const isBn = lang === 'bn';
@@ -578,6 +588,11 @@ function EasyMessApp() {
   const isMonthClosed = monthSetting?.status === 'closed';
 
   useEffect(() => {
+    const label = myMember?.displayName || profile?.displayName || '';
+    if (label) setActivityActorName(label);
+  }, [myMember?.displayName, profile?.displayName]);
+
+  useEffect(() => {
     if (!verifiedUid || !mess || !myMember) return;
     const cached = memberships.find((m) => m.messId === mess.id);
     if (cached && (cached.messName !== mess.name || cached.role !== myMember.role)) {
@@ -732,15 +747,8 @@ function EasyMessApp() {
     setNotifOpen(false);
   };
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen app-ambient-bg flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-zinc-400">
-          <Loader2 className="w-6 h-6 animate-spin text-[#FF5A5F]" />
-          <span className="text-sm">{t.loadingText}</span>
-        </div>
-      </div>
-    );
+  if (showSplash || !authReady) {
+    return <SplashScreen lang={lang} message={t.loadingText} />;
   }
 
   if (!authUser || !authUser.emailVerified) {
@@ -756,11 +764,7 @@ function EasyMessApp() {
   }
 
   if (!profile) {
-    return (
-      <div className="min-h-screen app-ambient-bg flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-[#FF5A5F]" />
-      </div>
-    );
+    return <SplashScreen lang={lang} message={t.loadingText} />;
   }
 
   if (onboardingMode || pendingInviteCode || !activeMessId || (!messLoading && !mess)) {
@@ -792,14 +796,7 @@ function EasyMessApp() {
   }
 
   if (messLoading || !mess) {
-    return (
-      <div className="min-h-screen app-ambient-bg flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-zinc-400">
-          <Loader2 className="w-6 h-6 animate-spin text-[#FF5A5F]" />
-          <span className="text-sm">{t.loadingText}</span>
-        </div>
-      </div>
-    );
+    return <SplashScreen lang={lang} message={t.loadingText} />;
   }
 
   const pageTitleMap: Record<NavTab, string> = {
@@ -810,8 +807,10 @@ function EasyMessApp() {
     bazar_plan: t.navBazarPlan,
     utilities: t.navUtilities,
     feasts: t.navFeasts,
+    calculator: t.navCalculator,
     reports: t.navReports,
     all_months: t.navAllMonths,
+    activity_log: t.navActivityLog,
     new_month: t.navNewMonth,
     members: t.navMembers,
     notices: t.navNotices,
@@ -1091,6 +1090,8 @@ function EasyMessApp() {
             />
           )}
 
+          {activeTab === 'calculator' && <MessCalculatorTab lang={lang} />}
+
           {activeTab === 'deposits' && (
             <DepositsTab
               messId={mess.id}
@@ -1110,11 +1111,17 @@ function EasyMessApp() {
             <ReportsTab
               mess={mess}
               summary={summary}
+              meals={meals}
+              expenses={expenses}
+              deposits={deposits}
+              utilities={utilities}
+              personalCharges={personalCharges}
               monthSetting={monthSetting}
               selectedMonth={selectedMonth}
               currentUserUid={verifiedUid}
               isAdmin={isAdmin}
               lang={lang}
+              onNavigate={navigate}
               onToast={showToast}
             />
           )}
@@ -1128,6 +1135,16 @@ function EasyMessApp() {
                 setSelectedMonth(m);
                 navigate('reports');
               }}
+            />
+          )}
+
+          {activeTab === 'activity_log' && (
+            <ActivityLogTab
+              mess={mess}
+              members={members}
+              selectedMonth={selectedMonth}
+              lang={lang}
+              onToast={showToast}
             />
           )}
 

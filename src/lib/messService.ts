@@ -15,6 +15,8 @@ import {
 } from 'firebase/firestore';
 import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import {
+  ActivityActionType,
+  ActivityEntityType,
   AutoMealDefaults,
   ContactCategory,
   DepositStatus,
@@ -37,7 +39,58 @@ import {
   UtilityCategory,
   WeekDayKey,
 } from '../types';
-import { db, handleFirestoreError, storage } from './firebase';
+import { auth, db, handleFirestoreError, storage } from './firebase';
+
+let cachedActorName = '';
+
+export function setActivityActorName(name: string): void {
+  cachedActorName = clampStr(name, 60);
+}
+
+export async function recordActivityLog(params: {
+  messId: string;
+  month?: string;
+  entityType: ActivityEntityType;
+  action: ActivityActionType;
+  actorUid?: string;
+  actorName?: string;
+  targetName?: string;
+  summary: string;
+  detail?: string;
+}): Promise<void> {
+  const actorUid = params.actorUid || auth.currentUser?.uid || '';
+  if (!actorUid || !params.messId) return;
+  const now = new Date();
+  const fallbackMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const month = params.month && /^\d{4}-\d{2}$/.test(params.month) ? params.month : fallbackMonth;
+  const actorName =
+    clampStr(
+      params.actorName ||
+        cachedActorName ||
+        auth.currentUser?.displayName ||
+        auth.currentUser?.email?.split('@')[0] ||
+        'Member',
+      60,
+    ) || 'Member';
+  const logId = safeId('log');
+  try {
+    await setDoc(doc(db, 'messes', params.messId, 'activityLogs', logId), {
+      messId: params.messId,
+      month,
+      entityType: params.entityType,
+      action: params.action,
+      actorUid,
+      actorName,
+      targetName: clampStr(params.targetName || '', 80),
+      summary: clampStr(params.summary, 240) || 'Updated record',
+      detail: clampStr(params.detail || '', 240),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    // Non-fatal: never block the user's primary ledger mutation if audit write fails
+    console.warn('Activity log write skipped:', err);
+  }
+}
 
 export const DEFAULT_PRIVACY: ProfilePrivacy = {
   showEmail: false,
@@ -629,6 +682,8 @@ export async function saveMealEntry(params: {
     const ref = doc(db, 'messes', params.messId, 'meals', mealId);
     const snap = await getDoc(ref);
     if (snap.exists()) {
+      const prev = snap.data();
+      const prevTotal = Number(prev.totalMeals ?? 0);
       await updateDoc(ref, {
         memberName: clampStr(params.memberName, 60) || 'Member',
         breakfast,
@@ -640,6 +695,23 @@ export async function saveMealEntry(params: {
         enteredBy: params.enteredBy,
         updatedAt: serverTimestamp(),
       });
+      const diffs: string[] = [];
+      if (Number(prev.breakfast ?? 0) !== breakfast) diffs.push(`B: ${prev.breakfast ?? 0}→${breakfast}`);
+      if (Number(prev.lunch ?? 0) !== lunch) diffs.push(`L: ${prev.lunch ?? 0}→${lunch}`);
+      if (Number(prev.dinner ?? 0) !== dinner) diffs.push(`D: ${prev.dinner ?? 0}→${dinner}`);
+      if (Number(prev.guestMeals ?? 0) !== guestMeals) diffs.push(`G: ${prev.guestMeals ?? 0}→${guestMeals}`);
+      if (diffs.length > 0 || prevTotal !== totalMeals) {
+        recordActivityLog({
+          messId: params.messId,
+          month: params.date.slice(0, 7),
+          entityType: 'meal',
+          action: 'update',
+          actorUid: params.enteredBy,
+          targetName: params.memberName,
+          summary: `Updated ${params.memberName}'s meal on ${params.date} (${prevTotal} → ${totalMeals})`,
+          detail: diffs.join(' · ') || `Total: ${prevTotal}→${totalMeals}`,
+        });
+      }
     } else {
       await setDoc(ref, {
         messId: params.messId,
@@ -657,6 +729,16 @@ export async function saveMealEntry(params: {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      recordActivityLog({
+        messId: params.messId,
+        month: params.date.slice(0, 7),
+        entityType: 'meal',
+        action: 'create',
+        actorUid: params.enteredBy,
+        targetName: params.memberName,
+        summary: `Added ${totalMeals} meal(s) for ${params.memberName} on ${params.date}`,
+        detail: `B:${breakfast} · L:${lunch} · D:${dinner}${guestMeals > 0 ? ` · G:${guestMeals}` : ''}`,
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -666,7 +748,21 @@ export async function saveMealEntry(params: {
 export async function deleteMealEntry(messId: string, mealId: string): Promise<void> {
   const path = `messes/${messId}/meals/${mealId}`;
   try {
-    await deleteDoc(doc(db, 'messes', messId, 'meals', mealId));
+    const ref = doc(db, 'messes', messId, 'meals', mealId);
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : null;
+    await deleteDoc(ref);
+    if (prev) {
+      recordActivityLog({
+        messId,
+        month: String(prev.month || ''),
+        entityType: 'meal',
+        action: 'delete',
+        targetName: String(prev.memberName || ''),
+        summary: `Deleted meal entry for ${prev.memberName || 'Member'} on ${prev.date || ''}`,
+        detail: `Total: ${prev.totalMeals ?? 0} (B:${prev.breakfast ?? 0} L:${prev.lunch ?? 0} D:${prev.dinner ?? 0})`,
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -692,6 +788,8 @@ export async function saveExpenseEntry(params: {
   try {
     const ref = doc(db, 'messes', params.messId, 'expenses', expenseId);
     if (params.existingId) {
+      const snap = await getDoc(ref);
+      const prev = snap.exists() ? snap.data() : null;
       const updates: Record<string, unknown> = {
         month: params.date.slice(0, 7),
         date: params.date,
@@ -704,6 +802,19 @@ export async function saveExpenseEntry(params: {
       };
       if (cleanReceipt !== undefined) updates.receiptURL = cleanReceipt;
       await updateDoc(ref, updates);
+      const oldAmt = prev ? Number(prev.amount ?? 0) : null;
+      recordActivityLog({
+        messId: params.messId,
+        month: params.date.slice(0, 7),
+        entityType: 'expense',
+        action: 'update',
+        actorUid: params.createdBy,
+        targetName: clampStr(params.items, 80),
+        summary: `Updated expense: ${clampStr(params.items, 80)}`,
+        detail: oldAmt !== null && oldAmt !== cleanAmount
+          ? `Amount: ${oldAmt} → ${cleanAmount} · ${params.date}`
+          : `Amount: ${cleanAmount} · ${params.date}`,
+      });
     } else {
       const payload: Record<string, unknown> = {
         messId: params.messId,
@@ -720,6 +831,16 @@ export async function saveExpenseEntry(params: {
       };
       if (cleanReceipt) payload.receiptURL = cleanReceipt;
       await setDoc(ref, payload);
+      recordActivityLog({
+        messId: params.messId,
+        month: params.date.slice(0, 7),
+        entityType: 'expense',
+        action: 'create',
+        actorUid: params.createdBy,
+        targetName: clampStr(params.items, 80),
+        summary: `Added expense: ${clampStr(params.items, 80)} (${cleanAmount})`,
+        detail: `Paid by ${clampStr(params.paidByName, 40)} · ${params.date}`,
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -729,7 +850,21 @@ export async function saveExpenseEntry(params: {
 export async function deleteExpenseEntry(messId: string, expenseId: string): Promise<void> {
   const path = `messes/${messId}/expenses/${expenseId}`;
   try {
-    await deleteDoc(doc(db, 'messes', messId, 'expenses', expenseId));
+    const ref = doc(db, 'messes', messId, 'expenses', expenseId);
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : null;
+    await deleteDoc(ref);
+    if (prev) {
+      recordActivityLog({
+        messId,
+        month: String(prev.month || ''),
+        entityType: 'expense',
+        action: 'delete',
+        targetName: String(prev.items || ''),
+        summary: `Deleted expense: ${String(prev.items || 'Item')} (${prev.amount ?? 0})`,
+        detail: `Paid by ${String(prev.paidByName || '')} · ${String(prev.date || '')}`,
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -765,6 +900,16 @@ export async function saveDepositEntry(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    recordActivityLog({
+      messId: params.messId,
+      month: params.date.slice(0, 7),
+      entityType: 'deposit',
+      action: 'create',
+      actorUid: params.recordedBy,
+      targetName: params.memberName,
+      summary: `Added deposit of ${cleanAmount} for ${params.memberName}`,
+      detail: `${params.method.toUpperCase()} · ${params.status} · ${params.date}`,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -777,10 +922,24 @@ export async function updateDepositStatus(
 ): Promise<void> {
   const path = `messes/${messId}/deposits/${depositId}`;
   try {
-    await updateDoc(doc(db, 'messes', messId, 'deposits', depositId), {
+    const ref = doc(db, 'messes', messId, 'deposits', depositId);
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : null;
+    await updateDoc(ref, {
       status,
       updatedAt: serverTimestamp(),
     });
+    if (prev) {
+      recordActivityLog({
+        messId,
+        month: String(prev.month || ''),
+        entityType: 'deposit',
+        action: 'status',
+        targetName: String(prev.memberName || ''),
+        summary: `Deposit for ${prev.memberName || 'Member'} (${prev.amount ?? 0}) marked ${status}`,
+        detail: `${String(prev.status || '')} → ${status} · ${String(prev.date || '')}`,
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -789,7 +948,21 @@ export async function updateDepositStatus(
 export async function deleteDepositEntry(messId: string, depositId: string): Promise<void> {
   const path = `messes/${messId}/deposits/${depositId}`;
   try {
-    await deleteDoc(doc(db, 'messes', messId, 'deposits', depositId));
+    const ref = doc(db, 'messes', messId, 'deposits', depositId);
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : null;
+    await deleteDoc(ref);
+    if (prev) {
+      recordActivityLog({
+        messId,
+        month: String(prev.month || ''),
+        entityType: 'deposit',
+        action: 'delete',
+        targetName: String(prev.memberName || ''),
+        summary: `Deleted deposit of ${prev.amount ?? 0} for ${prev.memberName || 'Member'}`,
+        detail: `${String(prev.method || '').toUpperCase()} · ${String(prev.date || '')}`,
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -809,6 +982,19 @@ export async function updateMemberAdmin(
     if (updates.status !== undefined) payload.status = updates.status;
 
     await updateDoc(doc(db, 'messes', messId, 'members', memberUid), payload);
+    const parts: string[] = [];
+    if (updates.role !== undefined) parts.push(`role → ${updates.role}`);
+    if (updates.status !== undefined) parts.push(`status → ${updates.status}`);
+    if (parts.length > 0) {
+      recordActivityLog({
+        messId,
+        entityType: 'member',
+        action: 'status',
+        targetName: memberUid.slice(0, 12),
+        summary: `Updated member permissions (${parts.join(', ')})`,
+        detail: parts.join(' · '),
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -933,6 +1119,24 @@ export async function saveMonthSetting(params: {
         updates.carryForwardBalances = cleanCarry;
       }
       await updateDoc(ref, updates);
+      const prev = snap.data();
+      const changes: string[] = [];
+      if (prev.status !== params.status) changes.push(`status: ${prev.status}→${params.status}`);
+      if (Number(prev.fixedCostPerMember ?? 0) !== cleanFixed) {
+        changes.push(`fixed: ${prev.fixedCostPerMember ?? 0}→${cleanFixed}`);
+      }
+      if (changes.length > 0) {
+        recordActivityLog({
+          messId: params.messId,
+          month: params.month,
+          entityType: 'month',
+          action: 'update',
+          actorUid: params.updatedBy,
+          targetName: params.month,
+          summary: `Updated month ${params.month} settings`,
+          detail: changes.join(' · '),
+        });
+      }
     } else {
       const payload: Record<string, unknown> = {
         messId: params.messId,
@@ -948,6 +1152,16 @@ export async function saveMonthSetting(params: {
         payload.carryForwardBalances = cleanCarry;
       }
       await setDoc(ref, payload);
+      recordActivityLog({
+        messId: params.messId,
+        month: params.month,
+        entityType: 'month',
+        action: 'create',
+        actorUid: params.updatedBy,
+        targetName: params.month,
+        summary: `Initialized month ${params.month} (${params.status})`,
+        detail: cleanFixed > 0 ? `Fixed cost/member: ${cleanFixed}` : '',
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -1070,6 +1284,16 @@ export async function saveUtilityBill(params: {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      recordActivityLog({
+        messId: params.messId,
+        month: params.month,
+        entityType: 'utility',
+        action: 'create',
+        actorUid: params.createdBy,
+        targetName: cleanTitle,
+        summary: `Added utility bill: ${cleanTitle} (${cleanAmount})`,
+        detail: `${params.category} · ${perMemberAmount}/member`,
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -1095,7 +1319,21 @@ export async function updateUtilityPaidMembers(
 export async function deleteUtilityBill(messId: string, utilityId: string): Promise<void> {
   const path = `messes/${messId}/utilities/${utilityId}`;
   try {
-    await deleteDoc(doc(db, 'messes', messId, 'utilities', utilityId));
+    const ref = doc(db, 'messes', messId, 'utilities', utilityId);
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : null;
+    await deleteDoc(ref);
+    if (prev) {
+      recordActivityLog({
+        messId,
+        month: String(prev.month || ''),
+        entityType: 'utility',
+        action: 'delete',
+        targetName: String(prev.title || ''),
+        summary: `Deleted utility bill: ${String(prev.title || 'Bill')} (${prev.amount ?? 0})`,
+        detail: String(prev.category || ''),
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -1576,6 +1814,16 @@ export async function savePersonalCharge(params: {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      recordActivityLog({
+        messId: params.messId,
+        month: params.date.slice(0, 7),
+        entityType: 'personal_charge',
+        action: 'create',
+        actorUid: params.createdBy,
+        targetName: params.memberName,
+        summary: `Added personal charge for ${params.memberName}: ${clampStr(params.title, 60)} (${cleanAmount})`,
+        detail: params.date,
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -1585,7 +1833,21 @@ export async function savePersonalCharge(params: {
 export async function deletePersonalCharge(messId: string, chargeId: string): Promise<void> {
   const path = `messes/${messId}/personalCharges/${chargeId}`;
   try {
-    await deleteDoc(doc(db, 'messes', messId, 'personalCharges', chargeId));
+    const ref = doc(db, 'messes', messId, 'personalCharges', chargeId);
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : null;
+    await deleteDoc(ref);
+    if (prev) {
+      recordActivityLog({
+        messId,
+        month: String(prev.month || ''),
+        entityType: 'personal_charge',
+        action: 'delete',
+        targetName: String(prev.memberName || ''),
+        summary: `Deleted personal charge for ${String(prev.memberName || 'Member')}: ${String(prev.title || '')} (${prev.amount ?? 0})`,
+        detail: String(prev.date || ''),
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

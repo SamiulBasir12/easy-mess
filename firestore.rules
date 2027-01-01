@@ -428,6 +428,21 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidActivityLog(data, messId) {
+      return data.keys().hasAll(['messId', 'month', 'entityType', 'action', 'actorUid', 'actorName', 'targetName', 'summary', 'detail', 'createdAt'])
+        && data.keys().hasOnly(['messId', 'month', 'entityType', 'action', 'actorUid', 'actorName', 'targetName', 'summary', 'detail', 'createdAt'])
+        && data.messId is string && data.messId == messId && isValidId(data.messId)
+        && isValidMonth(data.month)
+        && data.entityType in ['meal', 'expense', 'deposit', 'utility', 'personal_charge', 'month', 'member']
+        && data.action in ['create', 'update', 'delete', 'status']
+        && data.actorUid is string && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60
+        && data.targetName is string && data.targetName.size() <= 80
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.detail is string && data.detail.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
     // --- 1. Private User Profiles (PII Isolated) ---
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -1063,6 +1078,21 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'category', 'note', 'updatedAt'])
           && isMessAdmin(messId);
         allow delete: if isValidId(messId) && isValidId(contactId) && isMessAdmin(messId);
+      }
+
+      // --- 3r. Immutable Activity / Audit Logs ---
+      match /activityLogs/{logId} {
+        allow get: if isValidId(messId) && isValidId(logId) && isMessMember(messId);
+        allow list: if isValidId(messId) && isMessMember(messId);
+        allow create: if isValidId(messId)
+          && isValidId(logId)
+          && isVerified()
+          && isValidActivityLog(incoming(), messId)
+          && incoming().actorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && isMessMember(messId);
+        allow update: if false;
+        allow delete: if false;
       }
     }
   }

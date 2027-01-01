@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
+  Calculator,
   CalendarDays,
   CalendarPlus,
   CalendarRange,
   FileBarChart2,
   Globe,
+  History,
   Home,
   ListChecks,
   LogOut,
@@ -126,6 +128,12 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         icon: <PartyPopper className="w-[18px] h-[18px]" strokeWidth={1.8} />,
       },
       {
+        id: 'calculator',
+        label: t.navCalculator,
+        searchTokens: 'calculator hisab math mess ক্যালকুলেটর হিসাব',
+        icon: <Calculator className="w-[18px] h-[18px]" strokeWidth={1.8} />,
+      },
+      {
         id: 'reports',
         label: t.navReports,
         searchTokens: 'monthly detailed report csv print মাসিক বিস্তারিত রিপোর্ট',
@@ -136,6 +144,12 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         label: t.navAllMonths,
         searchTokens: 'all months report history সকল মাসের রিপোর্ট',
         icon: <CalendarRange className="w-[18px] h-[18px]" strokeWidth={1.8} />,
+      },
+      {
+        id: 'activity_log',
+        label: t.navActivityLog,
+        searchTokens: 'activity log audit history changes পরিবর্তনের ইতিহাস অডিট লগ',
+        icon: <History className="w-[18px] h-[18px]" strokeWidth={1.8} />,
       },
       {
         id: 'new_month',
@@ -256,9 +270,11 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       {/* Brand Row */}
       <div className="px-5 pt-5 pb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#FF5A5F] to-[#E11D48] flex items-center justify-center font-bold text-white text-xs shadow-lg shadow-[#FF5A5F]/25 shrink-0">
-            EM
-          </div>
+          <img
+            src="/easy-mess-icon.png"
+            alt="Easy Mess"
+            className="w-9 h-9 rounded-xl object-cover shadow-lg shadow-[#0F766E]/30 shrink-0"
+          />
           <div className="min-w-0">
             <span
               className="block text-[17px] font-bold tracking-tight theme-title text-zinc-900 dark:text-white truncate"
@@ -410,7 +426,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           </button>
 
           <p className="text-center text-[10.5px] leading-tight text-zinc-500 dark:text-zinc-500 tracking-wide">
-            {isBn ? 'ডেভেলপার:' : 'Developed by'}{' '}
+            Created:{' '}
             <span className="font-semibold text-zinc-700 dark:text-zinc-300">
               Samiul &amp; Salman
             </span>

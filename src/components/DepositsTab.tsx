@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Check, Clock3, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { formatMoney, getTodayISO, round2 } from '../lib/calculations';
 import { parseFirestoreErrorMessage } from '../lib/firebase';
 import { getTranslations, PAYMENT_METHOD_LABELS } from '../lib/i18n';
@@ -169,7 +169,36 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
         </div>
       </div>
 
-      {!isAdmin && <p className="text-xs text-zinc-400">{t.memberDepositHint}</p>}
+      {pendingTotal > 0 && (
+        <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-amber-200">
+            <Clock3 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-semibold text-amber-300">
+                {isBn
+                  ? `${deposits.filter((d) => d.status === 'pending').length} টি জমা অ্যাডমিন অনুমোদনের অপেক্ষায় (${formatMoney(pendingTotal, currency)})`
+                  : `${deposits.filter((d) => d.status === 'pending').length} deposit(s) awaiting admin approval (${formatMoney(pendingTotal, currency)})`}
+              </span>
+              <p className="text-xs text-amber-200/80 mt-0.5">
+                {isBn
+                  ? 'অ্যাডমিন অনুমোদন (Approve) না করা পর্যন্ত এই টাকা মূল ব্যালেন্স বা মোট জমায় যোগ হবে না।'
+                  : 'Pending amounts are NOT added to member balances or mess cash until approved by an admin.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('pending')}
+            className="px-3.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs font-semibold whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
+          >
+            {isBn ? 'অপেক্ষমাণ দেখুন' : 'View Pending'}
+          </button>
+        </div>
+      )}
+
+      {!isAdmin && pendingTotal === 0 && (
+        <p className="text-xs text-zinc-400">{t.memberDepositHint}</p>
+      )}
 
       {showForm && (
         <form onSubmit={handleSubmit} className="p-6 glass-card rounded-2xl border-[#10B981]/35 space-y-4 animate-enter">
@@ -256,7 +285,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
               />
             </div>
 
-            {isAdmin && (
+            {isAdmin ? (
               <div>
                 <label className="block text-xs text-zinc-400 mb-1.5">{t.status}</label>
                 <select
@@ -267,6 +296,16 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                   <option value="confirmed">{t.confirmed}</option>
                   <option value="pending">{t.pending}</option>
                 </select>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">{t.status}</label>
+                <div className="w-full px-3 py-2 bg-amber-500/10 border border-amber-500/25 rounded-lg text-xs font-medium text-amber-300 flex items-center gap-1.5">
+                  <Clock3 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {isBn ? 'অপেক্ষমাণ (অ্যাডমিন অনুমোদন প্রয়োজন)' : 'Pending admin approval'}
+                  </span>
+                </div>
               </div>
             )}
           </div>

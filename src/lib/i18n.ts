@@ -69,6 +69,8 @@ export interface Translations {
   navProfile: string;
   navUtilities: string;
   navFeasts: string;
+  navCalculator: string;
+  navActivityLog: string;
   navNotices: string;
   navBazarPlan: string;
   navMenuPlanner: string;
@@ -371,6 +373,8 @@ const en: Translations = {
   navProfile: 'My Profile',
   navUtilities: 'Utility & Fixed Bills',
   navFeasts: 'Feast & Tour',
+  navCalculator: 'Mess Calculator',
+  navActivityLog: 'Activity Log',
   navNotices: 'Notice Board & Polls',
   navBazarPlan: 'Shopping List & Duty',
   navMenuPlanner: 'Weekly Menu',
@@ -665,6 +669,8 @@ const bn: Translations = {
   navProfile: 'আমার প্রোফাইল',
   navUtilities: 'ফিক্সড ও ইউটিলিটি বিল',
   navFeasts: 'ফিস্ট ও ট্যুর',
+  navCalculator: 'মেস ক্যালকুলেটর',
+  navActivityLog: 'পরিবর্তনের ইতিহাস',
   navNotices: 'নোটিশ বোর্ড ও পোল',
   navBazarPlan: 'বাজারের ফর্দ ও রুটিন',
   navMenuPlanner: 'সাপ্তাহিক মেনু',

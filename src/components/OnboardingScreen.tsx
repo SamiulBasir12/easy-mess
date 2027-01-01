@@ -162,9 +162,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       {/* Clean single-row header */}
       <header className="flex items-center justify-between gap-4 px-6 sm:px-10 py-4 border-b border-white/[0.08]">
         <div className="flex items-center gap-3 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-[#E11D48] flex items-center justify-center font-bold text-white text-xs">
-            EM
-          </div>
+          <img
+            src="/easy-mess-icon.png"
+            alt="Easy Mess"
+            className="w-8 h-8 rounded-lg object-cover shadow-md shadow-[#0F766E]/30 shrink-0"
+          />
           <span className="text-lg font-bold tracking-tight text-white whitespace-nowrap">{t.brandName}</span>
         </div>
 

@@ -31,8 +31,10 @@ export type NavTab =
   | 'bazar_plan'
   | 'utilities'
   | 'feasts'
+  | 'calculator'
   | 'reports'
   | 'all_months'
+  | 'activity_log'
   | 'new_month'
   | 'members'
   | 'menu_planner'
@@ -443,3 +445,29 @@ export interface EmergencyContact {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export type ActivityEntityType =
+  | 'meal'
+  | 'expense'
+  | 'deposit'
+  | 'utility'
+  | 'personal_charge'
+  | 'month'
+  | 'member';
+
+export type ActivityActionType = 'create' | 'update' | 'delete' | 'status';
+
+export interface ActivityLogEntry {
+  id: string;
+  messId: string;
+  month: string;
+  entityType: ActivityEntityType;
+  action: ActivityActionType;
+  actorUid: string;
+  actorName: string;
+  targetName: string;
+  summary: string;
+  detail: string;
+  createdAt?: unknown;
+}
+

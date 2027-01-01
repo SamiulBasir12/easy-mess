@@ -12,33 +12,33 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['apple-touch-icon.png', 'icon.svg'],
+        includeAssets: ['apple-touch-icon-v2.png', 'easy-mess-icon.png'],
         manifest: {
           id: '/',
           name: 'Easy Mess — Shared Mess Management',
           short_name: 'Easy Mess',
           description:
             'Real-time shared mess management dashboard with meal tracking, grocery expenses, deposits, automatic meal rate calculation, and monthly reports.',
-          theme_color: '#0B0C10',
-          background_color: '#0B0C10',
+          theme_color: '#0F766E',
+          background_color: '#0F766E',
           display: 'standalone',
           start_url: '/',
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/em-icon-192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/em-icon-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/em-icon-maskable-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
